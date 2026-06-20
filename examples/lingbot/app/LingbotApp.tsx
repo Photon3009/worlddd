@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { LingbotProvider } from "@reactor-models/lingbot";
 import { Header } from "./components/Header";
 import { StatusBadge } from "./components/StatusBadge";
@@ -10,6 +11,7 @@ import { DynamicEvents } from "./components/DynamicEvents";
 import { ScenePicker } from "./components/ScenePicker";
 import { CustomStart } from "./components/CustomStart";
 import { SnapClip } from "./components/SnapClip";
+import { VJController } from "./components/VJController";
 import { Video } from "./components/Video";
 
 // JWT resolver passed to <LingbotProvider getJwt>.
@@ -47,10 +49,16 @@ async function fetchToken(): Promise<string> {
 // it via `useRef + useMemo`, so a parent re-render does NOT tear the
 // session down. Wrapping in `useCallback` is unnecessary.
 export function LingbotApp() {
+  // "Shivam" mode swaps the live-phase controls (WASD pad + world-event
+  // picker) for the music-reactive VJ panel. Everything else — provider,
+  // connection, video, scene setup, clip capture — is shared, so toggling
+  // never tears down the session and the original app stays 100% intact.
+  const [vjMode, setVjMode] = useState(false);
+
   return (
     <LingbotProvider getJwt={fetchToken}>
       <div className="flex min-h-screen flex-col">
-        <Header />
+        <Header vjMode={vjMode} onToggleVj={() => setVjMode((v) => !v)} />
         <main className="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:gap-6 lg:p-6">
           {/*
            * The sidebar has two phases driven by `snapshot.started`:
@@ -79,8 +87,18 @@ export function LingbotApp() {
             <StatusBadge />
             <CommandError />
             <NowPlaying />
-            <MovementControls />
-            <DynamicEvents />
+            {/* Live-phase controls differ by mode. Classic = WASD pad +
+                world-event picker; Shivam = the music-reactive VJ panel.
+                Both are live-phase components that self-hide until a scene
+                is generating, so the setup flow below is identical. */}
+            {vjMode ? (
+              <VJController />
+            ) : (
+              <>
+                <MovementControls />
+                <DynamicEvents />
+              </>
+            )}
             <ScenePicker />
             <CustomStart />
             <SnapClip />

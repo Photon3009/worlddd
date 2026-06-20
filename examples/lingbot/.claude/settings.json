@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm install *)",
+      "Bash(node_modules/.bin/next dev *)",
+      "Bash(curl -s http://localhost:3000)",
+      "Bash(curl -s -i http://localhost:3000/api/reactor/token)",
+      "Bash(node_modules/.bin/tsc --noEmit)",
+      "Bash(echo \"=== EXIT $? ===\")",
+      "Bash(curl -s -o /dev/null -w \"homepage HTTP %{http_code}\\\\n\" http://localhost:3000)",
+      "Bash(awk '/interface \\(Reactor\\)?ConnectOptions/{f=1} f{print} f&&/}/{c++; if\\(c>0 && /}/\\) exit}' @reactor-team/js-sdk/dist/index.d.ts)",
+      "Bash(node server/relay.mjs)",
+      "Bash(curl -s http://localhost:3000/api/lan)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:3000/duo)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\\\\n\" \"http://localhost:3000/play?room=TEST\")",
+      "Bash(node --input-type=module -e ' *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000)",
+      "Bash(node node_modules/typescript/bin/tsc --noEmit)",
+      "Bash(echo \"=== typecheck done \\($?\\) ===\")",
+      "Bash(curl -s -o /dev/null -w \"/duo HTTP %{http_code}\\\\n\" http://localhost:3000/duo)",
+      "Bash(curl -s -o /dev/null -w \"/play HTTP %{http_code}\\\\n\" \"http://localhost:3000/play?room=TEST\")",
+      "Bash(echo \"tc=$?\")",
+      "Bash(curl -s -o /dev/null -w \"/fly  HTTP %{http_code}\\\\n\" http://localhost:3000/fly)",
+      "Bash(curl -s -o /dev/null -w \"/tilt HTTP %{http_code}\\\\n\" \"http://localhost:3000/tilt?room=TEST\")",
+      "Bash(curl -s -o /dev/null -w \"/fly HTTP %{http_code}\\\\n\" http://localhost:3000/fly)",
+      "WebFetch(domain:gemini.google.com)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3001/mystery)"
+    ]
+  }
+}
