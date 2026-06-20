@@ -7,8 +7,28 @@
 // the crew — living each crew member one by one — to find out who
 // sabotaged the reactor before the loop collapses for good.
 //
-// The whole feature is ADDITIVE. Nothing here touches the classic app;
-// it only describes the case so the /mystery shell has something to drive.
+// THE MYSTERY IS A FAIR LOGIC PUZZLE. It resolves by elimination:
+//
+//   • The reactor safeties were disabled at the CONTAINMENT CONSOLE at
+//     11:40 PM, using Lead Engineer Theo Lin's retinal credential.
+//   • So the saboteur was physically at the console at 11:40.
+//   • FOUR of the five crew have a confirmed alibi for 11:40. Collect all
+//     four and exactly ONE suspect is left without one — that's the killer.
+//   • The credential points at Theo (a deliberate red herring): but the
+//     Janitor saw Theo two decks away at 11:40, so his retina was CLONED.
+//     Only one person can clone a retina — the Medic, who scans everyone.
+//
+//   ┌──────────────┬───────────────────────┬──────────┐
+//   │ Suspect      │ Where at 11:40         │ Cleared? │
+//   ├──────────────┼───────────────────────┼──────────┤
+//   │ Security     │ Far docking ring       │   ✓      │
+//   │ Engineer     │ Coolant sub-level      │   ✓ (framed)
+//   │ Janitor      │ Air vents              │   ✓      │
+//   │ VIP          │ Recorded board meeting │   ✓      │
+//   │ Medic   ⚠    │ "Emergency" — FAKED    │   ✗  ←   the saboteur
+//   └──────────────┴───────────────────────┴──────────┘
+//
+// The whole feature is ADDITIVE. Nothing here touches the classic app.
 //
 // HOW THE REACTOR MODELS MAP (per the model lineup):
 //   • LingBot      → the walkable station world each host explores (core).
@@ -16,11 +36,6 @@
 //                    lights cutting out, alarms — the dramatic beats.
 //   • Long Live 2.0→ sub-100ms reactive NPC suspects during interrogation.
 //   • Sana         → live "evidence replay" editing of captured clips.
-//
-// Each host's `prompt` follows the same long-paragraph, strict-centred
-// rear-view style the Lingbot scenes use (see app/lib/scenes.ts) so the
-// realtime movement commands read as the character walking, not a camera
-// orbit. `imageUrl` is the reference image the model conditions on.
 //
 // NOTE: the station art lives at /images/mystery/<id>.png. Until those
 // are added we point at existing demo images as placeholders so the
@@ -31,8 +46,10 @@ export type ReactorModel = "lingbot" | "helios" | "longlive" | "sana";
 
 export interface MysteryHost {
   id: string;
-  /** Full title, e.g. "The Security Chief". */
+  /** Role title, e.g. "The Security Chief". */
   name: string;
+  /** The crew member's actual name, e.g. "Mara Kade". */
+  crewName: string;
   /** Short label for tight UI, e.g. "Security". */
   shortName: string;
   /** Emoji used as the host's sigil throughout the HUD. */
@@ -53,6 +70,14 @@ export interface MysteryHost {
   prompt: string;
 }
 
+/** What role a clue plays in the deduction. */
+export type ClueKind =
+  | "sabotage" // establishes the crime: time / place / credential
+  | "alibi" // places a suspect somewhere at 11:40 (clears or breaks them)
+  | "means" // how the saboteur pulled it off
+  | "motive" // why
+  | "premeditation"; // proof it was planned
+
 export interface Clue {
   id: string;
   /** In-story clock when this becomes perceivable, "HH:MM" on the 11→12 hour. */
@@ -64,6 +89,13 @@ export interface Clue {
   perceivableBy: string[];
   /** Why it's locked to those hosts (the asymmetry payoff). */
   reason: string;
+  kind: ClueKind;
+  /** For alibi clues: which suspect this is about. */
+  aboutHostId?: string;
+  /** For alibi clues: where that suspect was at 11:40 PM. */
+  whereabouts?: string;
+  /** For alibi clues: true = alibi confirmed (cleared); false = alibi is fake. */
+  clears?: boolean;
 }
 
 export interface MysteryCase {
@@ -72,6 +104,12 @@ export interface MysteryCase {
   station: string;
   year: number;
   premise: string;
+  /** The one question the player is answering. */
+  question: string;
+  /** Plain-language rule for how to crack it. */
+  howToSolve: string;
+  /** The crime's fixed coordinates. */
+  sabotage: { time: string; place: string; credential: string };
   /** In-story minutes the loop spans (11:00 PM → midnight = 60). */
   loopMinutes: number;
   hosts: MysteryHost[];
@@ -81,6 +119,8 @@ export interface MysteryCase {
     deviceLocation: string;
     passcode: string;
     motive: string;
+    /** The full reveal, shown after a correct accusation. */
+    explanation: string;
   };
 }
 
@@ -91,8 +131,7 @@ export type AccentKey =
   | "cyan"
   | "emerald"
   | "fuchsia"
-  | "rose"
-  | "violet";
+  | "rose";
 
 export const ACCENTS: Record<
   AccentKey,
@@ -133,13 +172,6 @@ export const ACCENTS: Record<
     dot: "bg-rose-400",
     ring: "ring-rose-500/40",
   },
-  violet: {
-    text: "text-violet-300",
-    border: "border-violet-500/60",
-    bg: "bg-violet-500/10",
-    dot: "bg-violet-400",
-    ring: "ring-violet-500/40",
-  },
 };
 
 /** Human label for each model, for HUD chips. */
@@ -158,22 +190,31 @@ export const ZENITH_CASE: MysteryCase = {
   station: "Zenith Research Station",
   year: 2084,
   loopMinutes: 60,
+  question: "Which of the five crew sabotaged the reactor?",
+  howToSolve:
+    "The reactor safeties were switched off at the Containment Console at 11:40 PM — so the saboteur was standing there at 11:40. Four of the five crew have an alibi for that exact minute. Collect all four alibis, and the one crew member left WITHOUT an alibi is your saboteur. The catch: no single host can see everything. Inhabit different crew members across loops — each perceives clues the others can't.",
+  sabotage: {
+    time: "11:40 PM",
+    place: "Reactor Containment Console",
+    credential: "Lead Engineer Theo Lin's retinal scan",
+  },
   premise:
-    "At exactly midnight, Zenith Research Station's antimatter reactor breached, vaporizing everyone aboard. Anomalous energy from the blast trapped the station's final 60 minutes in a fragmented, degrading time loop. You are a Weaver — a neural-detective hacking the digital ghosts of the crew. Inhabit them one by one, live their last hour through their eyes, and uncover who sabotaged the reactor — before the loop collapses for good.",
+    "At exactly midnight, Zenith Research Station's antimatter reactor breached, vaporizing everyone aboard. Anomalous energy from the blast trapped the station's final 60 minutes in a fragmented, degrading time loop. You are a Weaver — a neural-detective hacking the digital ghosts of the crew. Inhabit them one by one, live their last hour through their eyes, and uncover which of them sabotaged the reactor — before the loop collapses for good.",
   hosts: [
     {
       id: "security_chief",
       name: "The Security Chief",
+      crewName: "Mara Kade",
       shortName: "Security",
       icon: "🛡️",
       accent: "amber",
       advantage:
-        "Master keys to every physical door on the station; carries a sidearm.",
+        "Master keys to every door, plus access to all station cameras and motion logs.",
       blindSpot:
-        "Locked in the basement holding cell for the first 20 minutes of the loop.",
+        "Locked in the basement holding cell for the first 20 minutes of the loop (until 11:20).",
       model: "lingbot",
       spawnNote:
-        "You come to on the cold floor of the basement. The cell door won't open for twenty minutes — but after that, no door on Zenith can stop you.",
+        "You come to on the cold floor of the basement cell. The door won't open for twenty minutes — but once it does, every door and every camera on Zenith is yours.",
       imageUrl: "/images/storm_crossing.png",
       prompt:
         "This is a third-person-view video of a broad-shouldered security chief in a charcoal tactical uniform, a holstered sidearm at the hip and a ring of master keycards clipped to the belt, walking the dim steel corridors of an orbital antimatter research station. Cold blue emergency strips run along the floor, warning placards and sealed blast doors line the walls, red status lights pulse softly in the gloom. Strict centred third-person rear view: the security chief is locked at the exact centre of the frame. The camera tracks them from behind and slightly above as they move forward and never rotates around them; arrow-key look-input turns the chief's heading instead, preserving the rear-view framing. The chief advances with a steady, deliberate stride down the metal corridor, boots ringing on the deck plates, head sweeping left and right to check each sealed doorway.",
@@ -181,16 +222,17 @@ export const ZENITH_CASE: MysteryCase = {
     {
       id: "lead_engineer",
       name: "The Lead Engineer",
+      crewName: "Theo Lin",
       shortName: "Engineer",
       icon: "🔧",
       accent: "cyan",
       advantage:
-        "Full access to the reactor logs; can bypass any retinal scanner.",
+        "The only one who can read the encrypted reactor logs and the station's system/alarm logs.",
       blindSpot:
         "Profoundly deaf — cannot hear alarms, conversations, or approaching footsteps.",
       model: "lingbot",
       spawnNote:
-        "The reactor hums under your boots — you feel it more than hear it. The logs are yours to read. But the world is silent, and silence hides things.",
+        "The reactor hums under your boots — you feel it more than hear it. Every log on Zenith is yours to read. But the world is silent, and silence hides things.",
       imageUrl: "/images/citadel_approach.png",
       prompt:
         "This is a third-person-view video of a lean lead engineer in a grease-streaked grey jumpsuit with rolled sleeves and a tool harness, walking through the glowing reactor hall of an orbital research station. Towering coolant manifolds and humming conduits flank a central containment column that throbs with caged blue-white antimatter light, holographic log panels flickering at junctions. Strict centred third-person rear view: the engineer is locked at the exact centre of the frame. The camera tracks them from behind as they move forward and never rotates around them; arrow-key look-input turns the engineer's heading instead, preserving the rear-view framing. The engineer walks forward through the reactor hall with an unhurried gait, glancing up at the containment column, one hand trailing along a railing as warm light washes over the jumpsuit.",
@@ -198,13 +240,14 @@ export const ZENITH_CASE: MysteryCase = {
     {
       id: "janitor",
       name: "The Janitor",
+      crewName: "Olund Pratt",
       shortName: "Janitor",
       icon: "🧹",
       accent: "emerald",
       advantage:
-        "Invisible — NPCs ignore you completely; you can slip through the ventilation shafts.",
+        "Invisible — NPCs ignore you completely; you can slip through the ventilation shafts and see into any room.",
       blindSpot:
-        "No digital access cards; cannot read any encrypted terminal or sealed email.",
+        "No digital access cards; cannot read any encrypted terminal or sealed file.",
       model: "lingbot",
       spawnNote:
         "Nobody looks twice at the janitor. Mop in hand, you drift past secrets they'd kill to keep — and the vents take you everywhere the doors won't.",
@@ -215,11 +258,12 @@ export const ZENITH_CASE: MysteryCase = {
     {
       id: "vip_guest",
       name: "The VIP Guest",
+      crewName: "Dr. Cassian Voss",
       shortName: "VIP",
       icon: "🎩",
       accent: "fuchsia",
       advantage:
-        "Everyone talks to you; you're invited into every restricted meeting on the station.",
+        "A corporate observer — invited to every restricted meeting; everyone talks freely around you.",
       blindSpot:
         "An outsider — you don't know the station layout or any passwords.",
       model: "lingbot",
@@ -232,112 +276,161 @@ export const ZENITH_CASE: MysteryCase = {
     {
       id: "medic",
       name: "The Station Medic",
+      crewName: "Dr. Aria Sun",
       shortName: "Medic",
       icon: "🩺",
       accent: "rose",
       advantage:
-        "Access to the medbay and every crew member's vitals and medical records.",
+        "Runs the medbay — every crew member's vitals, medical records, and retinal health scans pass through your hands.",
       blindSpot:
-        "Bound to duty — any injury alarm yanks you away from whatever you were investigating.",
+        "Bound to duty — any medical alarm yanks you away from whatever you were doing.",
       model: "lingbot",
       spawnNote:
-        "The medbay knows everyone's secrets — their hearts, their fears, their lies. But when the alarm sounds, you go. You always go.",
+        "The medbay knows everyone's secrets — their hearts, their fears, their lies. And tonight, it knows one more. Dare to look.",
       imageUrl: "/images/spring_valley.png",
       prompt:
         "This is a third-person-view video of a calm station medic in clean white-and-teal scrubs with a slim diagnostic tablet, walking through the sterile medbay wing of an orbital research station. Rows of empty treatment bays glow under soft clinical light, vitals monitors blink on the walls, a faint antiseptic sheen on every surface. Strict centred third-person rear view: the medic is locked at the exact centre of the frame. The camera tracks them from behind as they move forward and never rotates around them; arrow-key look-input turns the medic's heading instead, preserving the rear-view framing. The medic walks forward through the medbay with a measured professional pace, tablet held at the side, scanning the treatment bays as the soft clinical light moves across the scrubs.",
     },
-    {
-      id: "saboteur",
-      name: "The Saboteur",
-      shortName: "?????",
-      icon: "🕳️",
-      accent: "violet",
-      advantage:
-        "Holds the launch codes for the escape pod — and knows exactly what was done to the reactor.",
-      blindSpot:
-        "One of the six hosts is the killer. You won't know who until you inhabit them.",
-      model: "lingbot",
-      spawnNote:
-        "This neural signature is corrupted — heavily encrypted, redacted at the source. Whoever this was, they did not want to be remembered. Dive at your own risk.",
-      imageUrl: "/images/storm_crossing.png",
-      prompt:
-        "This is a third-person-view video of a hooded figure in a featureless dark grey environment suit, face obscured, moving with quiet purpose through the shadowed maintenance underdecks of an orbital research station. Flickering failing lights stutter over bare bulkheads and warning stripes, glitching corrupted data-glyphs drifting at the edges of the frame as if the memory itself is degrading. Strict centred third-person rear view: the figure is locked at the exact centre of the frame. The camera tracks them from behind as they move forward and never rotates around them; arrow-key look-input turns the figure's heading instead, preserving the rear-view framing. The figure advances forward through the dim underdecks with deliberate measured steps, glancing back over one shoulder, the corrupted glyphs smearing and reforming as the degraded memory plays on.",
-    },
   ],
   clues: [
+    // ── The crime ────────────────────────────────────────────────────────
     {
-      id: "argument_lab",
-      storyTime: "11:15",
-      title: "A heated argument in the lab",
+      id: "sabotage_log",
+      storyTime: "11:40",
+      title: "The reactor was sabotaged at 11:40",
       detail:
-        "Two raised voices behind the sealed lab door — a furious exchange about 'who authorized the override.' The words are clear, but you can't see the speakers.",
-      location: "Research Lab",
-      perceivableBy: ["vip_guest", "medic"],
-      reason:
-        "Only those with lab clearance are near enough to hear. The Engineer is in the lab too — but is deaf, so the words are lost on them.",
-    },
-    {
-      id: "wrench_corridor",
-      storyTime: "11:45",
-      title: "A figure running with a bloody wrench",
-      detail:
-        "Someone sprints down the maintenance corridor clutching a wrench slick with blood, ducking out of sight toward the reactor.",
-      location: "Maintenance Corridor",
-      perceivableBy: ["janitor", "security_chief"],
-      reason:
-        "Only visible from the vents (Janitor) or by someone patrolling the corridors after the cell unlocks (Security Chief).",
-    },
-    {
-      id: "reactor_override_log",
-      storyTime: "11:30",
-      title: "An unauthorized override in the reactor logs",
-      detail:
-        "The containment safeties were manually disabled at 11:28 using a retinal credential that should not have had access.",
-      location: "Reactor Hall",
+        "The containment safeties were manually switched off at the reactor console at 11:40 PM — authorized by Lead Engineer Theo Lin's retinal scan. Without the safeties, the breach at midnight was inevitable.",
+      location: "Reactor Containment Console",
       perceivableBy: ["lead_engineer"],
       reason:
-        "Only the Lead Engineer can read the encrypted reactor logs and recognise the stolen credential.",
+        "Only the Lead Engineer can read the encrypted reactor logs and see whose credential was used.",
+      kind: "sabotage",
     },
+    // ── The four alibis (clear four suspects) ────────────────────────────
     {
-      id: "encrypted_email",
-      storyTime: "11:05",
-      title: "A sealed message: 'pod prepped, codes confirmed'",
+      id: "alibi_engineer",
+      storyTime: "11:40",
+      title: "Theo Lin was two decks away",
       detail:
-        "An encrypted terminal message arranging a quiet exit on the escape pod before midnight — proof someone planned to survive.",
-      location: "Comms Terminal",
-      perceivableBy: ["lead_engineer", "vip_guest"],
+        "At 11:40, the Engineer was elbow-deep in a burst coolant pipe in the sub-level — nowhere near the console. His credential was at the reactor, but he wasn't. It was cloned.",
+      location: "Coolant Sub-level",
+      perceivableBy: ["janitor"],
       reason:
-        "Requires a digital access card to decrypt. The Janitor walks right past it but can't read a word.",
+        "Only the Janitor, watching from the vent above the sub-level, can place Theo far from the console.",
+      kind: "alibi",
+      aboutHostId: "lead_engineer",
+      whereabouts: "Coolant sub-level (fixing a leak)",
+      clears: true,
     },
     {
-      id: "vitals_spike",
-      storyTime: "11:20",
-      title: "A crew member's vitals spike to panic levels",
+      id: "alibi_security",
+      storyTime: "11:40",
+      title: "Mara Kade was on the docking ring",
       detail:
-        "One crew member's heart rate flatlines into terror at 11:20 — and the medical record was accessed and edited minutes later.",
+        "At 11:40, the Security Chief was sealing a hull-breach alert on the far docking ring — the opposite end of the station from the reactor.",
+      location: "Docking Ring",
+      perceivableBy: ["security_chief", "vip_guest"],
+      reason:
+        "The Chief knows her own movements; the VIP was being escorted nearby and saw her.",
+      kind: "alibi",
+      aboutHostId: "security_chief",
+      whereabouts: "Far docking ring (hull alert)",
+      clears: true,
+    },
+    {
+      id: "alibi_janitor",
+      storyTime: "11:40",
+      title: "Olund Pratt was up in the vents",
+      detail:
+        "At 11:40, the Janitor was crawling the ventilation shaft above the coolant sub-level — the vent's own motion log confirms it. (It's how he saw Theo.)",
+      location: "Ventilation Shaft",
+      perceivableBy: ["janitor", "security_chief"],
+      reason:
+        "The Janitor lived it; the Security Chief can pull the vent motion logs to confirm.",
+      kind: "alibi",
+      aboutHostId: "janitor",
+      whereabouts: "Air vents (above the sub-level)",
+      clears: true,
+    },
+    {
+      id: "alibi_vip",
+      storyTime: "11:40",
+      title: "Dr. Voss was in the board meeting",
+      detail:
+        "At 11:40, the VIP was in a recorded board meeting in the conference pod — three witnesses and a timestamped transcript put him there the whole time.",
+      location: "Conference Pod",
+      perceivableBy: ["vip_guest", "security_chief"],
+      reason:
+        "The VIP attended it; the Security Chief can review the meeting's camera feed.",
+      kind: "alibi",
+      aboutHostId: "vip_guest",
+      whereabouts: "Recorded board meeting",
+      clears: true,
+    },
+    {
+      id: "alibi_medic_broken",
+      storyTime: "11:35",
+      title: "The Medic's emergency was a lie",
+      detail:
+        "Dr. Sun claimed she was rushing to a medical emergency at 11:35 — but medbay records show NO patient was ever admitted. The alarm was triggered from her own tablet and cancelled two minutes later. It cleared the reactor hall of witnesses.",
+      location: "Medbay / Alarm System",
+      perceivableBy: ["medic", "lead_engineer"],
+      reason:
+        "The Medic's own records expose it; the Engineer can read the alarm-system log (he couldn't hear the alarm, but the log doesn't lie).",
+      kind: "alibi",
+      aboutHostId: "medic",
+      whereabouts: "“Responding to an emergency” — FAKED",
+      clears: false,
+    },
+    // ── Means · motive · premeditation (corroboration) ───────────────────
+    {
+      id: "means_retina",
+      storyTime: "11:10",
+      title: "Theo's retina was cloned in the medbay",
+      detail:
+        "Every crew member's retina is captured in the medbay's health scans. At 11:10, Dr. Sun ran a 'mandatory checkup' on Theo Lin — and his retinal template was exported from her terminal minutes later. That's the credential that opened the console.",
       location: "Medbay",
+      perceivableBy: ["medic", "lead_engineer"],
+      reason:
+        "Only the Medic's records — or the Engineer reading the data-export log — reveal who could copy a retina.",
+      kind: "means",
+      aboutHostId: "medic",
+    },
+    {
+      id: "motive_coverup",
+      storyTime: "11:20",
+      title: "The reactor was poisoning the crew",
+      detail:
+        "Sealed medical files show the antimatter tests were causing radiation sickness across the crew. The corporation ordered the data buried. Dr. Sun had flagged it for weeks — and been ignored.",
+      location: "Sealed Medical Files",
+      perceivableBy: ["medic", "vip_guest"],
+      reason:
+        "The Medic wrote the files; the VIP, a corporate observer, holds the order to bury them.",
+      kind: "motive",
+      aboutHostId: "medic",
+    },
+    {
+      id: "premed_pod",
+      storyTime: "11:50",
+      title: "The escape pod was prepped for one",
+      detail:
+        "The escape pod was fueled and primed for a single occupant, its launch sequence (8-4-2-7-1-9) keyed to Dr. Sun's biometric. She always meant to be the only survivor.",
+      location: "Escape Pod Bay",
       perceivableBy: ["medic"],
       reason:
-        "Only the Medic can read live vitals and notice the tampered record.",
-    },
-    {
-      id: "pod_codes",
-      storyTime: "11:50",
-      title: "The escape-pod launch codes",
-      detail:
-        "A six-digit launch sequence, muttered aloud and entered into the pod console: 8-4-2-7-1-9.",
-      location: "Escape Pod Bay",
-      perceivableBy: ["saboteur"],
-      reason:
-        "Only the Saboteur knows the codes — you must dive into the killer to learn them.",
+        "Only by daring to inhabit the saboteur herself do you find the prepped pod — and the launch code.",
+      kind: "premeditation",
+      aboutHostId: "medic",
     },
   ],
   solution: {
-    saboteurId: "vip_guest",
-    deviceLocation: "Reactor Hall — coolant manifold #3",
+    saboteurId: "medic",
+    deviceLocation: "Reactor Containment Console — manual safety override",
     passcode: "842719",
     motive:
-      "The 'VIP guest' was a corporate plant sent to bury Zenith's research and erase the crew — the escape pod was always meant for one.",
+      "The reactor's antimatter tests were poisoning the crew; the corporation ordered it buried. Dr. Sun chose to end it — and erase the evidence — by triggering the breach, planning to be the only one to escape.",
+    explanation:
+      "Dr. Aria Sun, the Station Medic. She cloned Theo Lin's retina during an 11:10 'checkup', faked a medical emergency at 11:35 to clear the reactor hall, then used the cloned credential to switch off the safeties at 11:40 — framing the Engineer. Every other crew member has a confirmed alibi for 11:40; only Sun's was a lie. Motive: the reactor was killing the crew and the truth was being buried. Her escape pod was prepped for one.",
   },
 };
 
@@ -348,6 +441,18 @@ export function findHost(
 ): MysteryHost | null {
   if (!id) return null;
   return caseData.hosts.find((h) => h.id === id) ?? null;
+}
+
+/** The alibi clue concerning a given suspect, if any. */
+export function alibiFor(
+  caseData: MysteryCase,
+  hostId: string,
+): Clue | null {
+  return (
+    caseData.clues.find(
+      (c) => c.kind === "alibi" && c.aboutHostId === hostId,
+    ) ?? null
+  );
 }
 
 /** Parse an "HH:MM" story time into minutes-after-11:00 PM (0–60). */

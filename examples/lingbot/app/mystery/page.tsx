@@ -6,6 +6,7 @@ import { LingbotProvider } from "@reactor-models/lingbot";
 import {
   ZENITH_CASE,
   findHost,
+  alibiFor,
   storyTimeToMinutes,
   type MysteryHost,
 } from "../lib/mystery";
@@ -13,6 +14,7 @@ import { HostCard } from "../components/mystery/HostCard";
 import { LoopTimer } from "../components/mystery/LoopTimer";
 import { ClueNotebook } from "../components/mystery/ClueNotebook";
 import { MysteryStage } from "../components/mystery/MysteryStage";
+import { DeductionBoard } from "../components/mystery/DeductionBoard";
 
 // Mint a fresh JWT per Coordinator hop — same resolver the classic app and
 // the other experiences use. See app/LingbotApp.tsx for why it's a resolver
@@ -207,6 +209,33 @@ function Lobby({
         </p>
       </div>
 
+      {/* The objective + the rule, spelled out so anyone can play. */}
+      <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1.4fr]">
+        <div className="rounded-xl border border-rose-900/40 bg-rose-950/20 p-4">
+          <div className="text-[10px] uppercase tracking-wider text-rose-400">
+            Your case
+          </div>
+          <p className="mt-1.5 text-sm font-semibold text-zinc-100">
+            {caseData.question}
+          </p>
+          <p className="mt-2 text-[12px] leading-snug text-zinc-400">
+            Sabotage at{" "}
+            <span className="font-semibold text-zinc-200">
+              {caseData.sabotage.time}
+            </span>{" "}
+            · {caseData.sabotage.place}.
+          </p>
+        </div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+          <div className="text-[10px] uppercase tracking-wider text-zinc-500">
+            How to crack it
+          </div>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-zinc-300">
+            {caseData.howToSolve}
+          </p>
+        </div>
+      </div>
+
       <div className="mt-5 flex items-baseline justify-between">
         <h3 className="text-sm font-semibold text-zinc-200">Choose a host to inhabit</h3>
         <span className="text-[11px] text-zinc-500">
@@ -230,7 +259,7 @@ function Lobby({
           {selected ? (
             <p className="truncate text-[12px] text-zinc-300">
               <span className="text-lg">{selected.icon}</span>{" "}
-              <span className="font-semibold text-zinc-100">{selected.name}</span>{" "}
+              <span className="font-semibold text-zinc-100">{selected.crewName}</span>{" "}
               <span className="text-zinc-500">— {selected.spawnNote}</span>
             </p>
           ) : (
@@ -309,10 +338,19 @@ function Collapse({
   discovered: Set<string>;
   onNextLoop: () => void;
 }) {
-  const all = discovered.size === caseData.clues.length;
-  const remaining = caseData.clues.length - discovered.size;
-  const [accuse, setAccuse] = useState(false);
-  const saboteur = findHost(caseData, caseData.solution.saboteurId);
+  // The deduction is "ready" the moment every suspect's alibi is known —
+  // that's when exactly one is left without one. Motive / means / pod code
+  // are corroboration, not required to accuse.
+  const alibisKnown = caseData.hosts.filter((h) => {
+    const c = alibiFor(caseData, h.id);
+    return c && discovered.has(c.id);
+  }).length;
+  const ready = alibisKnown === caseData.hosts.length;
+  const alibisLeft = caseData.hosts.length - alibisKnown;
+
+  const [accusedId, setAccusedId] = useState<string | null>(null);
+  const accused = findHost(caseData, accusedId);
+  const correct = accusedId === caseData.solution.saboteurId;
 
   return (
     <main className="relative mx-auto w-full max-w-4xl flex-1 px-4 py-6 lg:px-6">
@@ -327,73 +365,57 @@ function Collapse({
         <h2 className="mt-2 text-lg font-semibold text-zinc-100">The Debrief</h2>
         <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-zinc-400">
           The link snaps and you're thrown back to the Construct. Everything
-          your host perceived is yours to keep. Compare notes, then dive again
-          as someone else — a different body sees what this one never could.
+          your host perceived is yours to keep. Build the alibi board, then
+          dive again as someone else — a different body sees what this one
+          never could.
         </p>
       </div>
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_280px]">
-        <ClueNotebook
-          caseData={caseData}
-          discovered={discovered}
-          title="Debrief Whiteboard"
-        />
-
+      <div className="mt-5 grid gap-4 lg:grid-cols-[300px_1fr]">
+        {/* Left rail: the alibi grid + the accusation. */}
         <div className="flex flex-col gap-3">
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-4">
-            <div className="text-[10px] uppercase tracking-wider text-zinc-500">
-              Loop status
-            </div>
-            <p className="mt-2 text-[13px] text-zinc-300">
-              {all ? (
-                <>
-                  Every thread is woven. The full timeline is in your hands —
-                  it&apos;s time to name the Saboteur.
-                </>
-              ) : (
-                <>
-                  <span className="font-semibold text-amber-300">
-                    {remaining} secret{remaining === 1 ? "" : "s"}
-                  </span>{" "}
-                  still locked. Swap to a host who can reach them and dive
-                  again.
-                </>
-              )}
-            </p>
-          </div>
+          <DeductionBoard caseData={caseData} discovered={discovered} />
 
-          {all && !accuse && (
-            <button
-              onClick={() => setAccuse(true)}
-              className="rounded-md bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
-            >
-              ⚖ Name the Saboteur
-            </button>
-          )}
-
-          {all && accuse && saboteur && (
-            <div className="rounded-lg border border-rose-700/60 bg-rose-950/30 p-4">
-              <div className="text-[10px] uppercase tracking-wider text-rose-400">
-                Verdict
+          {!ready ? (
+            <div className="rounded-lg border border-amber-900/40 bg-amber-950/20 p-4">
+              <div className="text-[10px] uppercase tracking-wider text-amber-400">
+                Keep digging
               </div>
-              <p className="mt-2 text-sm text-zinc-100">
-                <span className="text-lg">{saboteur.icon}</span>{" "}
-                <span className="font-semibold">{saboteur.name}</span>
-              </p>
-              <p className="mt-2 text-[12px] leading-relaxed text-zinc-300">
-                {caseData.solution.motive}
-              </p>
-              <p className="mt-2 text-[12px] text-zinc-400">
-                Device: {caseData.solution.deviceLocation} · Pod code{" "}
-                <span className="font-mono text-zinc-200">
-                  {caseData.solution.passcode}
-                </span>
-              </p>
-              <p className="mt-3 text-[11px] text-zinc-500">
-                Next: the choreographed “Golden Loop” to defuse it in time
-                (step 6).
+              <p className="mt-1.5 text-[12px] leading-snug text-zinc-300">
+                <span className="font-semibold text-amber-300">{alibisLeft}</span>{" "}
+                {alibisLeft === 1 ? "alibi is" : "alibis are"} still missing.
+                Inhabit a host who can witness {alibisLeft === 1 ? "it" : "them"}{" "}
+                and dive again — you can&apos;t accuse until the board is
+                complete.
               </p>
             </div>
+          ) : !accusedId ? (
+            <div className="rounded-lg border border-rose-700/50 bg-rose-950/20 p-4">
+              <div className="text-[10px] uppercase tracking-wider text-rose-400">
+                ⚖ Make your accusation
+              </div>
+              <p className="mt-1.5 text-[12px] text-zinc-300">
+                One crew member has no alibi for {caseData.sabotage.time}. Name
+                the saboteur:
+              </p>
+              <div className="mt-3 space-y-1.5">
+                {caseData.hosts.map((h) => (
+                  <button
+                    key={h.id}
+                    onClick={() => setAccusedId(h.id)}
+                    className="flex w-full items-center gap-2 rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-left text-xs text-zinc-200 hover:border-rose-500 hover:text-rose-300"
+                  >
+                    <span className="text-base">{h.icon}</span>
+                    <span className="font-semibold">{h.crewName}</span>
+                    <span className="ml-auto text-[10px] text-zinc-500">
+                      {h.shortName}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <Verdict accused={accused!} correct={correct} onRetry={() => setAccusedId(null)} />
           )}
 
           <button
@@ -403,7 +425,77 @@ function Collapse({
             ↻ Next Loop
           </button>
         </div>
+
+        {/* Right: the full notebook of everything perceived. */}
+        <ClueNotebook
+          caseData={caseData}
+          discovered={discovered}
+          title="Debrief Whiteboard"
+        />
       </div>
     </main>
+  );
+}
+
+function Verdict({
+  accused,
+  correct,
+  onRetry,
+}: {
+  accused: MysteryHost;
+  correct: boolean;
+  onRetry: () => void;
+}) {
+  const sol = caseData.solution;
+  return (
+    <div
+      className={`rounded-lg border p-4 ${
+        correct
+          ? "border-emerald-600/60 bg-emerald-950/30"
+          : "border-rose-700/60 bg-rose-950/30"
+      }`}
+    >
+      <div
+        className={`text-[10px] uppercase tracking-wider ${
+          correct ? "text-emerald-400" : "text-rose-400"
+        }`}
+      >
+        {correct ? "✓ Case solved" : "✗ Wrong accusation"}
+      </div>
+      <p className="mt-2 text-sm text-zinc-100">
+        You named <span className="text-lg">{accused.icon}</span>{" "}
+        <span className="font-semibold">{accused.crewName}</span>.
+      </p>
+
+      {correct ? (
+        <>
+          <p className="mt-2 text-[12px] leading-relaxed text-zinc-300">
+            {sol.explanation}
+          </p>
+          <p className="mt-2 text-[12px] text-zinc-400">
+            Device: {sol.deviceLocation} · Pod code{" "}
+            <span className="font-mono text-zinc-200">{sol.passcode}</span>
+          </p>
+          <p className="mt-3 text-[11px] text-zinc-500">
+            Next: the choreographed “Golden Loop” to defuse it in time
+            (step 6).
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-[12px] leading-relaxed text-zinc-300">
+            That crew member has a confirmed alibi for {caseData.sabotage.time}.
+            Re-read the board: only the suspect whose alibi falls apart could
+            have stood at the console.
+          </p>
+          <button
+            onClick={onRetry}
+            className="mt-3 rounded-md border border-rose-700 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-900/40"
+          >
+            Reconsider
+          </button>
+        </>
+      )}
+    </div>
   );
 }

@@ -24,7 +24,8 @@
       "Bash(curl -s -o /dev/null -w \"/tilt HTTP %{http_code}\\\\n\" \"http://localhost:3000/tilt?room=TEST\")",
       "Bash(curl -s -o /dev/null -w \"/fly HTTP %{http_code}\\\\n\" http://localhost:3000/fly)",
       "WebFetch(domain:gemini.google.com)",
-      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3001/mystery)"
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3001/mystery)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000/mystery)"
     ]
   }
 }

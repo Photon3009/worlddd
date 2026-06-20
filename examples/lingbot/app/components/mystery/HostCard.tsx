@@ -28,7 +28,8 @@ export function HostCard({
       <div className={`rounded-lg border ${a.border} ${a.bg} p-3`}>
         <div className="flex items-center gap-2">
           <span className="text-lg leading-none">{host.icon}</span>
-          <span className={`text-sm font-semibold ${a.text}`}>{host.name}</span>
+          <span className={`text-sm font-semibold ${a.text}`}>{host.crewName}</span>
+          <span className="text-[10px] text-zinc-500">{host.shortName}</span>
           <span className="ml-auto rounded-full border border-zinc-700 bg-zinc-950/60 px-2 py-0.5 text-[9px] uppercase tracking-wider text-zinc-400">
             {MODEL_LABELS[host.model]}
           </span>
@@ -60,10 +61,10 @@ export function HostCard({
         <span className="text-2xl leading-none">{host.icon}</span>
         <div className="min-w-0">
           <div className={`truncate text-sm font-semibold ${selected ? a.text : "text-zinc-100"}`}>
-            {host.name}
+            {host.crewName}
           </div>
           <div className="text-[10px] uppercase tracking-wider text-zinc-500">
-            {MODEL_LABELS[host.model]}
+            {host.name} · {MODEL_LABELS[host.model]}
           </div>
         </div>
       </div>
