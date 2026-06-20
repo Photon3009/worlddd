@@ -59,9 +59,11 @@ type Phase = "lobby" | "loop" | "collapse";
 const caseData = ZENITH_CASE;
 
 export default function MysteryPage() {
+  // Force Security Chief as entry point (first-person gameplay)
   const [phase, setPhase] = useState<Phase>("lobby");
-  const [hostId, setHostId] = useState<string | null>(null);
+  const [hostId, setHostId] = useState<string | null>("security_chief");
   const [loop, setLoop] = useState(1);
+  const [firstLoopComplete, setFirstLoopComplete] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   // Clues persist across loops — that's the whole "knowledge is progression"
   // engine. You keep what every past host perceived.
@@ -130,6 +132,9 @@ export default function MysteryPage() {
     setElapsed(0);
     setHostId(null);
     setPhase("lobby");
+    if (loop === 1) {
+      setFirstLoopComplete(true);
+    }
   }
 
   return (
@@ -158,6 +163,7 @@ export default function MysteryPage() {
           selectedId={hostId}
           onSelect={setHostId}
           onDive={dive}
+          firstLoopComplete={firstLoopComplete}
         />
       )}
 
@@ -186,12 +192,14 @@ function Lobby({
   selectedId,
   onSelect,
   onDive,
+  firstLoopComplete,
 }: {
   loop: number;
   discovered: Set<string>;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onDive: () => void;
+  firstLoopComplete: boolean;
 }) {
   const selected = findHost(caseData, selectedId);
   return (
@@ -208,6 +216,20 @@ function Lobby({
           {caseData.premise}
         </p>
       </div>
+
+      {!firstLoopComplete && (
+        <div className="mt-4 rounded-xl border border-amber-900/40 bg-amber-950/20 p-4">
+          <div className="text-[10px] uppercase tracking-wider text-amber-400">
+            First Playthrough Protocol
+          </div>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-300">
+            First playthrough must begin as Security Chief Mara Kade. You are the gateway controller with master access to the station.
+          </p>
+          <p className="mt-2 text-[12px] text-zinc-500">
+            Other characters unlocked after completing first investigation.
+          </p>
+        </div>
+      )}
 
       {/* The objective + the rule, spelled out so anyone can play. */}
       <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1.4fr]">
@@ -237,21 +259,31 @@ function Lobby({
       </div>
 
       <div className="mt-5 flex items-baseline justify-between">
-        <h3 className="text-sm font-semibold text-zinc-200">Choose a host to inhabit</h3>
+        <h3 className="text-sm font-semibold text-zinc-200">
+          {firstLoopComplete ? "Choose a host to inhabit" : "Start as Security Chief"}
+        </h3>
         <span className="text-[11px] text-zinc-500">
           {discovered.size}/{caseData.clues.length} clues woven so far
         </span>
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {caseData.hosts.map((h) => (
+        {firstLoopComplete ? (
+          caseData.hosts.map((h) => (
+            <HostCard
+              key={h.id}
+              host={h}
+              selected={selectedId === h.id}
+              onSelect={onSelect}
+            />
+          ))
+        ) : (
           <HostCard
-            key={h.id}
-            host={h}
-            selected={selectedId === h.id}
+            host={caseData.hosts.find(h => h.id === "security_chief")!}
+            selected={true}
             onSelect={onSelect}
           />
-        ))}
+        )}
       </div>
 
       <div className="sticky bottom-0 mt-5 flex items-center gap-4 rounded-xl border border-zinc-800 bg-zinc-950/90 p-4 backdrop-blur">
@@ -273,7 +305,7 @@ function Lobby({
           disabled={!selected}
           className="shrink-0 rounded-md bg-brand px-5 py-2 text-sm font-semibold text-brand-fg transition-opacity hover:opacity-90 disabled:opacity-40"
         >
-          ⟢ Dive
+          {!firstLoopComplete ? "⟢ START AS SECURITY CHIEF" : "⟢ Dive"}
         </button>
       </div>
     </main>

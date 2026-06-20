@@ -9,6 +9,7 @@ import {
   type LingbotStateMessage,
 } from "@reactor-models/lingbot";
 import { ACCENTS, MODEL_LABELS, type MysteryHost } from "../../lib/mystery";
+import { SECURITY_CHIEF_FIRST_PERSON_ENTRY } from "../../prompts/security_chief/first_person_prompt";
 
 // ── The live LingBot world for a dive ───────────────────────────────────
 //
@@ -91,6 +92,7 @@ export function MysteryStage({
   }, [status]);
 
   // Auto-start this host's world once the session is ready.
+  // For Security Chief, use first-person prompt; for others, use third-person prompt.
   useEffect(() => {
     if (status !== "ready" || startedOnceRef.current) return;
     startedOnceRef.current = true;
@@ -103,7 +105,11 @@ export function MysteryStage({
         });
         await setImage({ image: ref });
         await imageReady;
-        await setPrompt({ prompt: host.prompt });
+        // Use first-person prompt for Security Chief, third-person for all others
+        const promptText = host.id === "security_chief"
+          ? SECURITY_CHIEF_FIRST_PERSON_ENTRY
+          : host.prompt;
+        await setPrompt({ prompt: promptText });
         await start();
       } catch {
         startedOnceRef.current = false;

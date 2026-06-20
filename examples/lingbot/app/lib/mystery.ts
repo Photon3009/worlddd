@@ -12,11 +12,12 @@
 //   • The reactor safeties were disabled at the CONTAINMENT CONSOLE at
 //     11:40 PM, using Lead Engineer Theo Lin's retinal credential.
 //   • So the saboteur was physically at the console at 11:40.
-//   • FOUR of the five crew have a confirmed alibi for 11:40. Collect all
-//     four and exactly ONE suspect is left without one — that's the killer.
+//   • FIVE of the six crew have a confirmed alibi for 11:40. Collect all
+//     five and exactly ONE suspect is left without one — that's the killer.
 //   • The credential points at Theo (a deliberate red herring): but the
 //     Janitor saw Theo two decks away at 11:40, so his retina was CLONED.
-//     Only one person can clone a retina — the Medic, who scans everyone.
+//     Only one person can clone a retina — the Secretary, who has access
+//     to all retinal scan records from administrative database.
 //
 //   ┌──────────────┬───────────────────────┬──────────┐
 //   │ Suspect      │ Where at 11:40         │ Cleared? │
@@ -25,7 +26,8 @@
 //   │ Engineer     │ Coolant sub-level      │   ✓ (framed)
 //   │ Janitor      │ Air vents              │   ✓      │
 //   │ VIP          │ Recorded board meeting │   ✓      │
-//   │ Medic   ⚠    │ "Emergency" — FAKED    │   ✗  ←   the saboteur
+//   │ Scientist    │ Research lab           │   ✓      │
+//   │ Secretary ⚠  │ "Emergency" — FAKED    │   ✗  ←   the saboteur
 //   └──────────────┴───────────────────────┴──────────┘
 //
 // The whole feature is ADDITIVE. Nothing here touches the classic app.
@@ -68,6 +70,10 @@ export interface MysteryHost {
   imageUrl: string;
   /** Long-paragraph Lingbot scene prompt for this host's walk of the station. */
   prompt: string;
+  /** Rich character tease shown in locked state */
+  tease?: string;
+  /** Whether this host is playable yet (defaults to true for backward compatibility) */
+  unlocked?: boolean;
 }
 
 /** What role a clue plays in the deduction. */
@@ -131,7 +137,8 @@ export type AccentKey =
   | "cyan"
   | "emerald"
   | "fuchsia"
-  | "rose";
+  | "rose"
+  | "indigo";
 
 export const ACCENTS: Record<
   AccentKey,
@@ -172,6 +179,13 @@ export const ACCENTS: Record<
     dot: "bg-rose-400",
     ring: "ring-rose-500/40",
   },
+  indigo: {
+    text: "text-indigo-300",
+    border: "border-indigo-500/60",
+    bg: "bg-indigo-500/10",
+    dot: "bg-indigo-400",
+    ring: "ring-indigo-500/40",
+  },
 };
 
 /** Human label for each model, for HUD chips. */
@@ -190,9 +204,9 @@ export const ZENITH_CASE: MysteryCase = {
   station: "Zenith Research Station",
   year: 2084,
   loopMinutes: 60,
-  question: "Which of the five crew sabotaged the reactor?",
+  question: "Which of the six crew sabotaged the reactor?",
   howToSolve:
-    "The reactor safeties were switched off at the Containment Console at 11:40 PM — so the saboteur was standing there at 11:40. Four of the five crew have an alibi for that exact minute. Collect all four alibis, and the one crew member left WITHOUT an alibi is your saboteur. The catch: no single host can see everything. Inhabit different crew members across loops — each perceives clues the others can't.",
+    "The reactor safeties were switched off at the Containment Console at 11:40 PM — so the saboteur was standing there at 11:40. Five of the six crew have an alibi for that exact minute. Collect all five alibis, and the one crew member left WITHOUT an alibi is your saboteur. The catch: no single host can see everything. Inhabit different crew members across loops — each perceives clues the others can't.",
   sabotage: {
     time: "11:40 PM",
     place: "Reactor Containment Console",
@@ -274,22 +288,40 @@ export const ZENITH_CASE: MysteryCase = {
         "This is a third-person-view video of a poised VIP guest in an immaculate tailored navy suit with a visitor's lanyard, walking through the bright executive concourse of an orbital research station. Polished pale floors reflect soft overhead light, glass meeting pods and a panoramic starfield window line the walls, crew members nodding deferentially as they pass. Strict centred third-person rear view: the guest is locked at the exact centre of the frame. The camera tracks them from behind as they move forward and never rotates around them; arrow-key look-input turns the guest's heading instead, preserving the rear-view framing. The guest strolls forward across the gleaming concourse with confident unhurried steps, chin level, taking in the unfamiliar surroundings as deferential crew step aside.",
     },
     {
-      id: "medic",
-      name: "The Station Medic",
-      crewName: "Dr. Aria Sun",
-      shortName: "Medic",
-      icon: "🩺",
+      id: "secretary",
+      name: "The Station Secretary",
+      crewName: "Iris Kane",
+      shortName: "Secretary",
+      icon: "📋",
       accent: "rose",
       advantage:
-        "Runs the medbay — every crew member's vitals, medical records, and retinal health scans pass through your hands.",
+        "Access to ALL personnel files, schedules, and retinal scan records (administrative database).",
       blindSpot:
-        "Bound to duty — any medical alarm yanks you away from whatever you were doing.",
+        "Overworked and distracted — constantly pulled to handle administrative emergencies.",
       model: "lingbot",
       spawnNote:
-        "The medbay knows everyone's secrets — their hearts, their fears, their lies. And tonight, it knows one more. Dare to look.",
+        "You manage the station's paper trail — every credential, every scan, every schedule passes through your terminal.",
       imageUrl: "/images/spring_valley.png",
       prompt:
-        "This is a third-person-view video of a calm station medic in clean white-and-teal scrubs with a slim diagnostic tablet, walking through the sterile medbay wing of an orbital research station. Rows of empty treatment bays glow under soft clinical light, vitals monitors blink on the walls, a faint antiseptic sheen on every surface. Strict centred third-person rear view: the medic is locked at the exact centre of the frame. The camera tracks them from behind as they move forward and never rotates around them; arrow-key look-input turns the medic's heading instead, preserving the rear-view framing. The medic walks forward through the medbay with a measured professional pace, tablet held at the side, scanning the treatment bays as the soft clinical light moves across the scrubs.",
+        "This is a third-person-view video of a station secretary in professional office attire — white blouse, dark skirt, and a data pad tucked under one arm — walking through the administrative wing of an orbital research station. Sleek office terminals line polished walls, holographic filing interfaces glow softly, overhead lighting casts a crisp professional atmosphere. Strict centred third-person rear view: the secretary is locked at the exact centre of the frame. The camera tracks them from behind as they move forward and never rotates around them; arrow-key look-input turns the secretary's heading instead, preserving the rear-view framing. The secretary walks forward with brisk efficient strides, data pad occasionally raised to review schedules, navigating the corridors with practiced familiarity as crew members pass by seeking approvals.",
+    },
+    {
+      id: "chief_scientist",
+      name: "The Chief Scientist",
+      crewName: "Dr. Marcus Vale",
+      shortName: "Scientist",
+      icon: "🔬",
+      accent: "indigo",
+      advantage:
+        "Knows true nature of all experiments, override access to research terminals and classified test data.",
+      blindSpot:
+        "Arrogant and dismissive of non-science crew — ignores social cues.",
+      model: "lingbot",
+      spawnNote:
+        "You understand the reactor better than anyone — its promise and its peril.",
+      imageUrl: "/images/misted_kingdom.png",
+      prompt:
+        "This is a third-person-view video of a chief scientist in a pristine white lab coat over dark clothing, carrying a research tablet, walking through the high-tech research lab of an orbital antimatter station. Gleaming lab benches with holographic data projections, glowing containment chambers, diagnostic equipment humming softly, sterile white surfaces reflecting cold blue analysis lights. Strict centred third-person rear view: the scientist is locked at the exact centre of the frame. The camera tracks them from behind as they move forward and never rotates around them; arrow-key look-input turns the scientist's heading instead, preserving the rear-view framing. The scientist strides forward with confident authority, occasionally pausing to review data on the tablet, chin slightly raised, moving through the space with the air of someone who owns the knowledge contained within these walls.",
     },
   ],
   clues: [
@@ -368,69 +400,84 @@ export const ZENITH_CASE: MysteryCase = {
       clears: true,
     },
     {
-      id: "alibi_medic_broken",
+      id: "alibi_secretary_broken",
       storyTime: "11:35",
-      title: "The Medic's emergency was a lie",
+      title: "The Secretary's emergency was a lie",
       detail:
-        "Dr. Sun claimed she was rushing to a medical emergency at 11:35 — but medbay records show NO patient was ever admitted. The alarm was triggered from her own tablet and cancelled two minutes later. It cleared the reactor hall of witnesses.",
-      location: "Medbay / Alarm System",
-      perceivableBy: ["medic", "lead_engineer"],
+        "Iris Kane claimed she was rushing to an administrative emergency at 11:35 - but system records show NO urgent requests were filed. The alert was triggered from her own terminal and cancelled two minutes later. It cleared the reactor hall of witnesses.",
+      location: "Administrative Terminal / Alert System",
+      perceivableBy: ["secretary", "lead_engineer"],
       reason:
-        "The Medic's own records expose it; the Engineer can read the alarm-system log (he couldn't hear the alarm, but the log doesn't lie).",
+        "The Secretary's own records expose it; the Engineer can read the alert-system log.",
       kind: "alibi",
-      aboutHostId: "medic",
-      whereabouts: "“Responding to an emergency” — FAKED",
+      aboutHostId: "secretary",
+      whereabouts: "\"Responding to an emergency\" - FAKED",
       clears: false,
+    },
+    {
+      id: "alibi_scientist",
+      storyTime: "11:40",
+      title: "Dr. Vale was in the research lab",
+      detail:
+        "At 11:40, the Chief Scientist was running critical antimatter stability tests in the isolated research lab - security logs and experimental data timestamps confirm he was sealed in the lab during the critical window.",
+      location: "Research Lab",
+      perceivableBy: ["chief_scientist", "security_chief"],
+      reason:
+        "The Scientist knows his own work schedule; the Security Chief can verify lab access logs and sealed-room protocols.",
+      kind: "alibi",
+      aboutHostId: "chief_scientist",
+      whereabouts: "Research lab (sealed during experiments)",
+      clears: true,
     },
     // ── Means · motive · premeditation (corroboration) ───────────────────
     {
       id: "means_retina",
       storyTime: "11:10",
-      title: "Theo's retina was cloned in the medbay",
+      title: "Theo's retina was cloned from admin records",
       detail:
-        "Every crew member's retina is captured in the medbay's health scans. At 11:10, Dr. Sun ran a 'mandatory checkup' on Theo Lin — and his retinal template was exported from her terminal minutes later. That's the credential that opened the console.",
-      location: "Medbay",
-      perceivableBy: ["medic", "lead_engineer"],
+        "Every crew member's retinal scan is stored in the administrative security database for access control. At 11:10, Secretary Iris Kane accessed Theo Lin's retinal template file under the guise of 'updating security credentials' — and his retinal data was exported from her terminal minutes later. That's the credential that opened the console.",
+      location: "Administrative Database",
+      perceivableBy: ["secretary", "lead_engineer"],
       reason:
-        "Only the Medic's records — or the Engineer reading the data-export log — reveal who could copy a retina.",
+        "Only the Secretary's records — or the Engineer reading the data-export log — reveal who could copy a retina from the admin database.",
       kind: "means",
-      aboutHostId: "medic",
+      aboutHostId: "secretary",
     },
     {
       id: "motive_coverup",
       storyTime: "11:20",
       title: "The reactor was poisoning the crew",
       detail:
-        "Sealed medical files show the antimatter tests were causing radiation sickness across the crew. The corporation ordered the data buried. Dr. Sun had flagged it for weeks — and been ignored.",
-      location: "Sealed Medical Files",
-      perceivableBy: ["medic", "vip_guest"],
+        "Sealed personnel files show the antimatter tests were causing radiation sickness across the crew. The corporation ordered the data buried. Secretary Iris Kane had processed these medical reports for weeks, filed the complaints, watched them be ignored — she knew the truth was being erased.",
+      location: "Sealed Personnel Files",
+      perceivableBy: ["secretary", "vip_guest", "chief_scientist"],
       reason:
-        "The Medic wrote the files; the VIP, a corporate observer, holds the order to bury them.",
+        "The Secretary filed the reports; the VIP, a corporate observer, holds the order to bury them; the Scientist generated the original test data.",
       kind: "motive",
-      aboutHostId: "medic",
+      aboutHostId: "secretary",
     },
     {
       id: "premed_pod",
       storyTime: "11:50",
       title: "The escape pod was prepped for one",
       detail:
-        "The escape pod was fueled and primed for a single occupant, its launch sequence (8-4-2-7-1-9) keyed to Dr. Sun's biometric. She always meant to be the only survivor.",
+        "The escape pod was fueled and primed for a single occupant, its launch sequence (8-4-2-7-1-9) keyed to Iris Kane's biometric. She always meant to be the only survivor.",
       location: "Escape Pod Bay",
-      perceivableBy: ["medic"],
+      perceivableBy: ["secretary"],
       reason:
         "Only by daring to inhabit the saboteur herself do you find the prepped pod — and the launch code.",
       kind: "premeditation",
-      aboutHostId: "medic",
+      aboutHostId: "secretary",
     },
   ],
   solution: {
-    saboteurId: "medic",
+    saboteurId: "secretary",
     deviceLocation: "Reactor Containment Console — manual safety override",
     passcode: "842719",
     motive:
-      "The reactor's antimatter tests were poisoning the crew; the corporation ordered it buried. Dr. Sun chose to end it — and erase the evidence — by triggering the breach, planning to be the only one to escape.",
+      "The reactor's antimatter tests were poisoning the crew; the corporation ordered it buried. Iris Kane chose to end it — and erase the evidence — by triggering the breach, planning to be the only one to escape.",
     explanation:
-      "Dr. Aria Sun, the Station Medic. She cloned Theo Lin's retina during an 11:10 'checkup', faked a medical emergency at 11:35 to clear the reactor hall, then used the cloned credential to switch off the safeties at 11:40 — framing the Engineer. Every other crew member has a confirmed alibi for 11:40; only Sun's was a lie. Motive: the reactor was killing the crew and the truth was being buried. Her escape pod was prepped for one.",
+      "Iris Kane, the Station Secretary. She cloned Theo Lin's retina from administrative records at 11:10 under the guise of 'updating credentials', faked an administrative emergency at 11:35 to clear the reactor hall, then used the cloned credential to switch off the safeties at 11:40 — framing the Engineer. Every other crew member has a confirmed alibi for 11:40; only Kane's was a lie. Motive: the reactor was killing the crew and the truth was being buried. Her escape pod was prepped for one.",
   },
 };
 
