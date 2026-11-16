@@ -35,37 +35,42 @@ export function LoopTimer({
   const danger = frac > 0.8;
   const warn = frac > 0.6;
 
+  const accent = danger ? "text-rose-400" : warn ? "text-amber-300" : "text-cyan-300";
+  const bar = danger ? "bg-rose-500" : warn ? "bg-amber-400" : "bg-cyan-400";
+  const glow = danger
+    ? "0 0 22px rgba(244,63,94,0.6)"
+    : warn
+      ? "0 0 18px rgba(251,191,36,0.5)"
+      : "0 0 18px rgba(34,211,238,0.5)";
+
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+    <div className="mys-panel rounded-xl p-4">
       <div className="flex items-baseline justify-between">
-        <span className="text-[10px] uppercase tracking-wider text-zinc-500">
+        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500">
           Loop clock
         </span>
-        <span className="font-mono text-[11px] text-zinc-400">
-          {mm}:{String(ss).padStart(2, "0")} left
+        <span className={`font-mono text-[11px] ${danger ? "mys-pulse text-rose-400" : "text-zinc-400"}`}>
+          ⏱ {mm}:{String(ss).padStart(2, "0")} left
         </span>
       </div>
 
       <div
-        className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
-          danger ? "animate-pulse text-rose-400" : warn ? "text-amber-300" : "text-zinc-100"
-        }`}
+        className={`mt-1 font-mono text-3xl font-bold tabular-nums ${accent} ${danger ? "mys-pulse" : ""}`}
+        style={{ textShadow: glow }}
       >
         {clock}
       </div>
 
-      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-zinc-800/80">
         <div
-          className={`h-full rounded-full transition-[width] duration-500 ease-linear ${
-            danger ? "bg-rose-500" : warn ? "bg-amber-400" : "bg-emerald-400"
-          }`}
-          style={{ width: `${frac * 100}%` }}
+          className={`h-full rounded-full transition-[width] duration-500 ease-linear ${bar}`}
+          style={{ width: `${frac * 100}%`, boxShadow: glow }}
         />
       </div>
 
-      <p className="mt-1.5 text-[10px] leading-snug text-zinc-600">
+      <p className="mt-2 text-[10px] leading-snug text-zinc-600">
         {danger
-          ? "Alarms blaring — the reactor is about to blow."
+          ? "⚠ Alarms blaring — the reactor is about to blow."
           : "At midnight the reactor breaches and the loop resets."}
       </p>
     </div>

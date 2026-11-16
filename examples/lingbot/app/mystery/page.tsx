@@ -8,13 +8,20 @@ import {
   findHost,
   alibiFor,
   storyTimeToMinutes,
+  type Clue,
+  type HostInteraction,
   type MysteryHost,
 } from "../lib/mystery";
 import { HostCard } from "../components/mystery/HostCard";
 import { LoopTimer } from "../components/mystery/LoopTimer";
 import { ClueNotebook } from "../components/mystery/ClueNotebook";
+import { ClueFeed } from "../components/mystery/ClueFeed";
 import { MysteryStage } from "../components/mystery/MysteryStage";
 import { DeductionBoard } from "../components/mystery/DeductionBoard";
+import { HostDetail } from "../components/mystery/HostDetail";
+import { StationBriefing } from "../components/mystery/StationBriefing";
+import { Avatar } from "../components/mystery/Avatar";
+import { SECURITY_CHIEF_FIRST_PERSON_ENTRY } from "../prompts/security_chief/first_person_prompt";
 
 // Mint a fresh JWT per Coordinator hop — same resolver the classic app and
 // the other experiences use. See app/LingbotApp.tsx for why it's a resolver
@@ -67,6 +74,9 @@ export default function MysteryPage() {
   // engine. You keep what every past host perceived.
   const [discovered, setDiscovered] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<string | null>(null);
+  // Clues perceived during THIS dive, in reveal order — drives the live
+  // chat-style perceptions feed. Resets every dive.
+  const [feed, setFeed] = useState<Clue[]>([]);
 
   // Refs so the 1Hz interval reads the latest host + discovered set without
   // re-subscribing every tick.
@@ -92,13 +102,18 @@ export default function MysteryPage() {
         const storyMin = (next / LOOP_SECONDS) * caseData.loopMinutes;
         const who = hostIdRef.current;
 
+        const justRevealed: Clue[] = [];
         for (const clue of caseData.clues) {
           if (discoveredRef.current.has(clue.id)) continue;
           if (storyTimeToMinutes(clue.storyTime) > storyMin) continue;
           if (!who || !clue.perceivableBy.includes(who)) continue;
           discoveredRef.current.add(clue.id);
+          justRevealed.push(clue);
+        }
+        if (justRevealed.length) {
           setDiscovered(new Set(discoveredRef.current));
-          setToast(clue.title);
+          setToast(justRevealed[justRevealed.length - 1].title);
+          setFeed((f) => [...f, ...justRevealed]);
         }
 
         if (next >= LOOP_SECONDS) {
@@ -118,11 +133,18 @@ export default function MysteryPage() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // The dive plays a short "neural dive" transition before the world loads.
+  const [diving, setDiving] = useState(false);
   function dive() {
     if (!hostId) return;
     setElapsed(0);
     setToast(null);
-    setPhase("loop");
+    setFeed([]);
+    setDiving(true);
+    setTimeout(() => {
+      setPhase("loop");
+      setDiving(false);
+    }, 1050);
   }
 
   function nextLoop() {
@@ -132,23 +154,68 @@ export default function MysteryPage() {
     setPhase("lobby");
   }
 
+  // Abort the current dive / debrief and return to the Construct (lobby).
+  // Knowledge (discovered clues) is kept; the in-progress loop is dropped.
+  function goLobby() {
+    setElapsed(0);
+    setFeed([]);
+    setToast(null);
+    setDiving(false);
+    setPhase("lobby");
+  }
+
+  // A door/object interaction in the live world surfaced a clue — push it into
+  // the perceptions feed (deduped) and flash a toast.
+  function handleReveal(clue: Clue) {
+    setFeed((f) => (f.some((c) => c.id === clue.id) ? f : [...f, clue]));
+    setToast(clue.title);
+  }
+
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-950">
-      <header className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900/40 px-4 py-3 lg:px-6">
+    <div className="mys-scene flex min-h-screen flex-col">
+      {/* Neural-dive transition */}
+      {diving && host && (
+        <div className="mys-dive">
+          <div className="relative flex flex-col items-center">
+            <Avatar
+              host={host}
+              className="mys-flicker h-24 w-24 rounded-full ring-2 ring-cyan-400/70"
+              emojiClass="text-5xl"
+            />
+            <div className="mys-flicker mt-4 font-mono text-sm uppercase tracking-[0.4em] text-cyan-300">
+              ▣ Neural dive
+            </div>
+            <div className="mt-1 text-xs text-zinc-400">
+              jacking into {host.crewName}…
+            </div>
+          </div>
+        </div>
+      )}
+
+      <header className="relative z-10 flex items-center justify-between border-b border-zinc-800/80 bg-zinc-950/60 px-4 py-3 backdrop-blur lg:px-6">
         <div className="flex items-baseline gap-3">
-          <h1 className="text-sm font-semibold tracking-tight text-zinc-100">
+          <h1 className="mys-title text-sm font-semibold tracking-tight text-cyan-50">
             🕵️ The 11th Hour Protocol
           </h1>
-          <span className="hidden text-[11px] uppercase tracking-wider text-zinc-500 sm:inline">
+          <span className="hidden font-mono text-[11px] uppercase tracking-wider text-zinc-500 sm:inline">
             {caseData.station} · {caseData.year} · Loop {loop}
           </span>
         </div>
-        <Link
-          href="/"
-          className="rounded-md border border-zinc-700 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-300 hover:border-brand hover:text-brand"
-        >
-          ← Back
-        </Link>
+        {phase === "lobby" ? (
+          <Link
+            href="/"
+            className="rounded-md border border-zinc-700 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-300 transition-colors hover:border-cyan-400 hover:text-cyan-300"
+          >
+            ← Exit
+          </Link>
+        ) : (
+          <button
+            onClick={goLobby}
+            className="rounded-md border border-zinc-700 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-300 transition-colors hover:border-cyan-400 hover:text-cyan-300"
+          >
+            ← Construct
+          </button>
+        )}
       </header>
 
       {phase === "lobby" && (
@@ -166,8 +233,10 @@ export default function MysteryPage() {
           host={host}
           loop={loop}
           elapsed={elapsed}
-          discovered={discovered}
+          feed={feed}
           toast={toast}
+          onReveal={handleReveal}
+          onClose={goLobby}
         />
       )}
 
@@ -196,15 +265,17 @@ function Lobby({
   const selected = findHost(caseData, selectedId);
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 lg:px-6">
-      <div className="rounded-xl border border-zinc-800 bg-gradient-to-b from-zinc-900/70 to-zinc-950 p-5">
-        <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-zinc-500">
-          <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+      <div className="mys-panel mys-rise relative overflow-hidden rounded-2xl p-6 lg:p-8">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-cyan-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-20 left-1/3 h-48 w-48 rounded-full bg-rose-500/10 blur-3xl" />
+        <div className="relative flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.25em] text-cyan-400/80">
+          <span className="mys-pulse inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 text-emerald-400" />
           The Construct · Neural link stable · Loop {loop}
         </div>
-        <h2 className="mt-2 text-lg font-semibold text-zinc-100">
+        <h2 className="mys-title relative mt-3 text-3xl font-bold tracking-tight text-cyan-50 lg:text-4xl">
           {caseData.title}
         </h2>
-        <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+        <p className="relative mt-3 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
           {caseData.premise}
         </p>
       </div>
@@ -236,8 +307,15 @@ function Lobby({
         </div>
       </div>
 
+      {/* The world + the night's timeline — set the scene before diving. */}
+      <div className="mt-4">
+        <StationBriefing caseData={caseData} />
+      </div>
+
       <div className="mt-5 flex items-baseline justify-between">
-        <h3 className="text-sm font-semibold text-zinc-200">Choose a host to inhabit</h3>
+        <h3 className="text-sm font-semibold text-zinc-200">
+          Choose a crew member to inhabit
+        </h3>
         <span className="text-[11px] text-zinc-500">
           {discovered.size}/{caseData.clues.length} clues woven so far
         </span>
@@ -254,7 +332,14 @@ function Lobby({
         ))}
       </div>
 
-      <div className="sticky bottom-0 mt-5 flex items-center gap-4 rounded-xl border border-zinc-800 bg-zinc-950/90 p-4 backdrop-blur">
+      {/* Click a crew member → see exactly what they can do and uncover. */}
+      {selected && (
+        <div className="mt-4">
+          <HostDetail host={selected} caseData={caseData} />
+        </div>
+      )}
+
+      <div className="mys-panel sticky bottom-4 mt-4 flex items-center gap-4 rounded-xl p-4">
         <div className="min-w-0 flex-1">
           {selected ? (
             <p className="truncate text-[12px] text-zinc-300">
@@ -264,14 +349,15 @@ function Lobby({
             </p>
           ) : (
             <p className="text-[12px] text-zinc-500">
-              Select a crew member, then dive into their final hour.
+              Select a crew member to see their abilities, then dive into their
+              final hour.
             </p>
           )}
         </div>
         <button
           onClick={onDive}
           disabled={!selected}
-          className="shrink-0 rounded-md bg-brand px-5 py-2 text-sm font-semibold text-brand-fg transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="shrink-0 rounded-md bg-gradient-to-r from-cyan-400 to-emerald-400 px-6 py-2.5 text-sm font-bold uppercase tracking-wider text-zinc-950 shadow-[0_0_24px_-6px_rgba(34,211,238,0.9)] transition-all hover:-translate-y-0.5 hover:shadow-[0_0_34px_-4px_rgba(34,211,238,1)] disabled:translate-y-0 disabled:from-zinc-700 disabled:to-zinc-700 disabled:text-zinc-500 disabled:shadow-none"
         >
           ⟢ Dive
         </button>
@@ -286,26 +372,70 @@ function Loop({
   host,
   loop,
   elapsed,
-  discovered,
+  feed,
   toast,
+  onReveal,
+  onClose,
 }: {
   host: MysteryHost;
   loop: number;
   elapsed: number;
-  discovered: Set<string>;
+  feed: Clue[];
   toast: string | null;
+  onReveal: (clue: Clue) => void;
+  onClose: () => void;
 }) {
+  // Which interaction (reveal room) is active, or null for the base scene.
+  // EACH scene gets its OWN LingBot session — the provider is keyed on it — so
+  // moving between rooms spins up a fresh instance instead of swapping the
+  // prompt/image mid-stream (which made the model morph badly between scenes).
+  const [activeId, setActiveId] = useState<string | null>(null);
+  useEffect(() => {
+    setActiveId(null);
+  }, [host.id, loop]);
+
+  const interaction =
+    host.interactions?.find((i) => i.id === activeId) ?? null;
+  const basePrompt =
+    host.id === "security_chief"
+      ? SECURITY_CHIEF_FIRST_PERSON_ENTRY
+      : host.prompt;
+  const scene = interaction
+    ? {
+        imageUrl: interaction.imageUrl ?? host.imageUrl,
+        fallbackImageUrl: host.fallbackImageUrl,
+        prompt: interaction.prompt,
+      }
+    : {
+        imageUrl: host.imageUrl,
+        fallbackImageUrl: host.fallbackImageUrl,
+        prompt: basePrompt,
+      };
+
+  const enterScene = (it: HostInteraction) => {
+    onReveal(it.clue); // surface the clue once, into the side feed
+    setActiveId(it.id);
+  };
+
   return (
-    <main className="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:gap-6 lg:p-6">
-      {/* The live LingBot world for this host. A fresh session per
-          host+loop, so inhabiting a new crew member spins up cleanly.
-          MysteryStage auto-starts host.prompt and wires WASD/arrow input. */}
+    <main className="mys-rise flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:gap-6 lg:p-6">
+      {/* A fresh LingBot session per scene (host base world or a reveal room),
+          keyed so switching rooms remounts a clean instance. */}
       <LingbotProvider
-        key={`mystery-${host.id}-${loop}`}
+        key={`mystery-${host.id}-${loop}-${activeId ?? "base"}`}
         getJwt={fetchToken}
         connectOptions={{ autoConnect: true }}
       >
-        <MysteryStage host={host} toast={toast} />
+        <MysteryStage
+          host={host}
+          scene={scene}
+          mode={interaction ? "interaction" : "base"}
+          interaction={interaction}
+          toast={toast}
+          onEnter={(it) => enterScene(it)}
+          onExit={() => setActiveId(null)}
+          onClose={onClose}
+        />
       </LingbotProvider>
 
       <aside className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
@@ -315,13 +445,9 @@ function Loop({
           loopMinutes={caseData.loopMinutes}
         />
         <HostCard host={host} variant="compact" />
-        <div className="flex min-h-0 flex-1">
-          <ClueNotebook
-            caseData={caseData}
-            discovered={discovered}
-            currentHostId={host.id}
-          />
-        </div>
+        {/* Live POV: clues arrive one by one as a spoken chat feed, not a
+            static list. The full notebook returns in the debrief. */}
+        <ClueFeed host={host} clues={feed} />
       </aside>
     </main>
   );
@@ -353,7 +479,7 @@ function Collapse({
   const correct = accusedId === caseData.solution.saboteurId;
 
   return (
-    <main className="relative mx-auto w-full max-w-4xl flex-1 px-4 py-6 lg:px-6">
+    <main className="mys-rise relative mx-auto w-full max-w-4xl flex-1 px-4 py-6 lg:px-6">
       {/* The white-out flash on eject. */}
       <div className="pointer-events-none fixed inset-0 z-20 animate-[flash_0.9s_ease-out_forwards] bg-white" />
       <style>{`@keyframes flash{0%{opacity:1}100%{opacity:0}}`}</style>

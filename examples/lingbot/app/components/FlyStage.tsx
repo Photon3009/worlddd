@@ -31,7 +31,16 @@ export interface TiltInput {
   lookH?: LookH;
   lookV?: LookV;
   rot?: number;
+  fire?: boolean;
 }
+
+// Appended to the active scene prompt when the pilot taps "Breathe fire".
+// Subject-specific (the dragon) on purpose — fire from the mouth is the whole
+// point. Held for FIRE_MS, then the base prompt is restored so the scene
+// settles back to normal flight.
+const FIRE_BREATH =
+  "A roaring torrent of orange-white fire erupts forward from the dragon's gaping jaws, billowing flame and a storm of sparks streaming back along its neck, the blast washing the whole scene in flickering amber light.";
+const FIRE_MS = 2800;
 
 export function FlyStage({
   scene,
@@ -61,6 +70,8 @@ export function FlyStage({
   const lastV = useRef<LookV>("idle");
   const lastRot = useRef(-1);
   const lastRotSent = useRef(0);
+  const fireTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [firing, setFiring] = useState(false);
   const [hud, setHud] = useState({ h: "idle", v: "idle", rot: 0, flying: false });
 
   useLingbotState((m) => setSnapshot(m));
@@ -103,6 +114,21 @@ export function FlyStage({
       if (status !== "ready") return;
       const d = (e as CustomEvent).detail as TiltInput;
       const now = performance.now();
+
+      // One-shot fire breath: append the fire sentence, then revert to the
+      // base scene prompt after FIRE_MS. Re-tapping just extends the burst.
+      if (d.fire) {
+        void setPrompt({ prompt: `${scene.prompt} ${FIRE_BREATH}` });
+        setFiring(true);
+        if (fireTimer.current) clearTimeout(fireTimer.current);
+        fireTimer.current = setTimeout(() => {
+          void setPrompt({ prompt: scene.prompt });
+          setFiring(false);
+          fireTimer.current = null;
+        }, FIRE_MS);
+        return;
+      }
+
       if (d.move && d.move !== lastMove.current) {
         lastMove.current = d.move;
         void setMovement({ movement: d.move });
@@ -131,10 +157,15 @@ export function FlyStage({
       });
     };
     inputBus.addEventListener("tilt", onTilt);
-    return () => inputBus.removeEventListener("tilt", onTilt);
+    return () => {
+      inputBus.removeEventListener("tilt", onTilt);
+      if (fireTimer.current) clearTimeout(fireTimer.current);
+    };
   }, [
     inputBus,
     status,
+    scene,
+    setPrompt,
     setMovement,
     setLookHorizontal,
     setLookVertical,
@@ -172,6 +203,11 @@ export function FlyStage({
             pitch {hud.v === "up" ? "↑" : hud.v === "down" ? "↓" : "—"}
           </span>
           <span>spin {hud.rot.toFixed(0)}°</span>
+          {firing && (
+            <span className="animate-pulse font-semibold text-orange-400">
+              🔥 BREATHING FIRE
+            </span>
+          )}
         </div>
       )}
 

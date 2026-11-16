@@ -32,7 +32,7 @@ export function DeductionBoard({
   const complete = knownAlibis === caseData.hosts.length;
 
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-4">
+    <div className="mys-panel rounded-xl p-4">
       <div className="flex items-baseline justify-between">
         <span className="text-[10px] uppercase tracking-wider text-zinc-500">
           Deduction Board
@@ -57,15 +57,17 @@ export function DeductionBoard({
           return (
             <div
               key={h.id}
-              className={`flex items-center gap-2 rounded-md border px-2.5 py-2 ${
+              className={`flex items-center gap-2 rounded-md border px-2.5 py-2 transition-all ${
                 suspect
-                  ? "border-rose-500/60 bg-rose-500/10"
+                  ? "border-rose-500/70 bg-rose-500/10 shadow-[0_0_24px_-8px_rgba(244,63,94,0.9)]"
                   : cleared
                     ? "border-zinc-800 bg-zinc-950/50"
                     : "border-dashed border-zinc-800 bg-zinc-950/30"
               }`}
             >
-              <span className="text-base leading-none">{h.icon}</span>
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-zinc-700 bg-zinc-950 text-base">
+                {h.icon}
+              </span>
               <div className="min-w-0 flex-1">
                 <div className={`truncate text-xs font-semibold ${a.text}`}>
                   {h.crewName}
@@ -75,7 +77,7 @@ export function DeductionBoard({
                 </div>
               </div>
               {suspect ? (
-                <span className="shrink-0 rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-300">
+                <span className="mys-pulse shrink-0 rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-300">
                   ✗ No alibi
                 </span>
               ) : cleared ? (

@@ -160,6 +160,19 @@ export default function TiltPage() {
   const nudge = (partial: Partial<FlightCmd>) =>
     maybeSend({ ...lastRef.current, move: flyingRef.current ? "forward" : "idle", ...partial });
 
+  // Breathe fire — a one-shot relay command (rides the same "input" channel
+  // the relay forwards to the host). The host swaps the prompt to make fire
+  // erupt from the dragon's mouth, then reverts. No motion permission needed.
+  const fire = useCallback(() => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: "input", room, fire: true }));
+      if (typeof navigator !== "undefined" && navigator.vibrate) {
+        navigator.vibrate(40);
+      }
+    }
+  }, [room]);
+
   if (!room) {
     return (
       <main className="grid min-h-screen place-items-center bg-zinc-950 p-6 text-center text-zinc-300">
@@ -209,6 +222,15 @@ export default function TiltPage() {
 
       {/* Controls */}
       <div className="mt-auto flex flex-col gap-3 pb-[env(safe-area-inset-bottom)]">
+        {/* Breathe fire — usable any time the phone is connected. */}
+        <button
+          onClick={fire}
+          disabled={!connected}
+          className="w-full rounded-xl bg-gradient-to-b from-orange-500 to-red-600 px-4 py-4 text-lg font-bold text-white shadow-lg shadow-red-900/40 transition-transform active:scale-95 disabled:opacity-40"
+        >
+          🔥 Breathe fire
+        </button>
+
         {!enabled ? (
           <button
             onClick={enable}

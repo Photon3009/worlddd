@@ -25,7 +25,21 @@
       "Bash(curl -s -o /dev/null -w \"/fly HTTP %{http_code}\\\\n\" http://localhost:3000/fly)",
       "WebFetch(domain:gemini.google.com)",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3001/mystery)",
-      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000/mystery)"
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000/mystery)",
+      "Bash(mv securtiy.png security_chief.png)",
+      "Bash(mv engineer.png lead_engineer.png)",
+      "Bash(mv image.png vip_guest.png)",
+      "Bash(mv \"image copy.png\" medic.png)",
+      "Bash(echo \"tsc exit: $?\")",
+      "Bash(echo \"=== grep scan ===\" && grep -rIil \"scan\\\\|qr\\\\|phone\" app/ --include=*.ts --include=*.tsx 2>/dev/null | head; echo \"=== fly page head ===\" && wc -l app/fly/page.tsx app/lib/dynamic-events.ts app/lib/scenes.ts; echo \"=== find shivam2 anywhere ===\" && find /Users/shivamverma/Development -maxdepth 4 -iname \"*shivam2*\" 2>/dev/null | head)",
+      "Read(//Users/shivamverma/Development/**)",
+      "Bash(lsof -iTCP:3001 -sTCP:LISTEN)",
+      "Bash(lsof -iTCP:3000 -sTCP:LISTEN)",
+      "Bash(npx next *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" --max-time 90 \"http://localhost:3000/duo\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" --max-time 60 \"http://localhost:3000/duo\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" --max-time 60 \"http://localhost:3000/play\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" --max-time 90 \"http://localhost:3000/mystery\")"
     ]
   }
 }

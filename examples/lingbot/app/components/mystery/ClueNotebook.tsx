@@ -25,7 +25,7 @@ export function ClueNotebook({
   const found = caseData.clues.filter((c) => discovered.has(c.id)).length;
 
   return (
-    <div className="flex min-h-0 flex-col rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+    <div className="mys-panel flex min-h-0 flex-col rounded-xl p-3">
       <div className="flex items-baseline justify-between">
         <span className="text-[10px] uppercase tracking-wider text-zinc-500">
           {title}

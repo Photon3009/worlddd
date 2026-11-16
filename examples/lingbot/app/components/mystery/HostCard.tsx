@@ -1,6 +1,7 @@
 "use client";
 
 import { ACCENTS, MODEL_LABELS, type MysteryHost } from "../../lib/mystery";
+import { Avatar } from "./Avatar";
 
 // A single crew member, rendered two ways:
 //   • "tile"    — the big selectable card in the Construct lobby grid
@@ -27,9 +28,15 @@ export function HostCard({
     return (
       <div className={`rounded-lg border ${a.border} ${a.bg} p-3`}>
         <div className="flex items-center gap-2">
-          <span className="text-lg leading-none">{host.icon}</span>
+          <Avatar
+            host={host}
+            className="h-8 w-8 shrink-0 rounded-full ring-1 ring-zinc-700"
+            emojiClass="text-sm"
+          />
           <span className={`text-sm font-semibold ${a.text}`}>{host.crewName}</span>
-          <span className="text-[10px] text-zinc-500">{host.shortName}</span>
+          <span className="text-[10px] text-zinc-500">
+            {host.icon} {host.shortName}
+          </span>
           <span className="ml-auto rounded-full border border-zinc-700 bg-zinc-950/60 px-2 py-0.5 text-[9px] uppercase tracking-wider text-zinc-400">
             {MODEL_LABELS[host.model]}
           </span>
@@ -51,14 +58,31 @@ export function HostCard({
       type="button"
       onClick={() => onSelect?.(host.id)}
       aria-pressed={selected}
-      className={`group flex flex-col rounded-xl border bg-zinc-900/50 p-4 text-left transition-all hover:-translate-y-0.5 ${
+      className={`group relative flex flex-col overflow-hidden rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-1 ${
         selected
           ? `${a.border} ${a.bg} ring-2 ${a.ring}`
-          : "border-zinc-800 hover:border-zinc-600"
+          : "border-zinc-800 bg-zinc-900/40 hover:border-zinc-600 hover:bg-zinc-900/70"
       }`}
     >
-      <div className="flex items-center gap-2">
-        <span className="text-2xl leading-none">{host.icon}</span>
+      {/* accent light bar — glows brighter on hover / when selected */}
+      <span
+        className={`absolute inset-x-0 top-0 h-[2px] ${a.dot} transition-opacity ${
+          selected ? "opacity-90" : "opacity-30 group-hover:opacity-70"
+        }`}
+      />
+      <div className="flex items-center gap-3">
+        <div className="relative shrink-0">
+          <Avatar
+            host={host}
+            className={`h-14 w-14 rounded-full ring-2 ${
+              selected ? a.ring : "ring-zinc-700"
+            }`}
+            emojiClass="text-2xl"
+          />
+          <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border border-zinc-800 bg-zinc-950 text-xs">
+            {host.icon}
+          </span>
+        </div>
         <div className="min-w-0">
           <div className={`truncate text-sm font-semibold ${selected ? a.text : "text-zinc-100"}`}>
             {host.crewName}

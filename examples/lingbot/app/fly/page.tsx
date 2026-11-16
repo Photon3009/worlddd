@@ -55,6 +55,7 @@ export default function FlyPage() {
         lookH?: string;
         lookV?: string;
         rot?: number;
+        fire?: boolean;
       };
       try {
         m = JSON.parse(e.data);
